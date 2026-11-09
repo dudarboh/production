@@ -3,21 +3,23 @@ set -e
 
 t1=$(date +%s)
 
-if [[ $# -ne 2 ]]; then
-  echo "Usage: $0 <input_file> <output_file>"
+if [[ $# -ne 3 ]]; then
+  echo "Usage: $0 <detector> <input_file> <output_file>"
   exit 1
 fi
 
-input_file=$1
-output_file=$2
+detector=$1
+input_file=$2
+output_file=$3
 
-project_dir="/eos/home-b/bdudar/projects/mlpf-prod-2026/sim-reco/CLD"
+project_dir="/eos/home-b/bdudar/projects/mlpf-prod-2026/sim-reco"
 
 if [ -f "$output_file" ]; then
   echo "Output file already exists, skipping (likely a rerun after eviction)."
   exit 0
 fi
 
+echo "detector ${detector}"
 echo "input_file ${input_file}"
 echo "output_file ${output_file}"
 
@@ -30,24 +32,11 @@ timeout 300 bash -c "source /cvmfs/sw-nightlies.hsf.org/key4hep/setup.sh --lates
 setup_key4hep_environment
 
 timeout 300 xrdcp -fs ${input_file} gen.hepmc
-timeout 300 xrdcp -rfs ${project_dir}/CLDConfig .
+timeout 300 xrdcp -rfs ${project_dir}/${detector} .
 
-ddsim \
-  --steeringFile "CLDConfig/cld_steer.py" \
-  --compactFile "${K4GEO}/FCCee/CLD/compact/CLD_o2_v09/CLD_o2_v09.xml" \
-  --inputFiles "gen.hepmc" \
-  --outputFile "sim.edm4hep.root" \
-  --numberOfEvents -1
+bash ${detector}/run.sh
 
-cd ./CLDConfig
-k4run CLDReconstruction.py \
-  --compactFile "${K4GEO}/FCCee/CLD/compact/CLD_o2_v09/CLD_o2_v09.xml" \
-  --inputFiles "../sim.edm4hep.root" \
-  --outputBasename "../rec" \
-  --num-events -1
-cd ..
-
-timeout 300 xrdcp rec_REC.edm4hep.root "${output_file}"
+timeout 300 xrdcp rec.edm4hep.root "${output_file}"
 
 t2=$(date +%s)
 echo "Runtime: $((t2 - t1)) seconds"

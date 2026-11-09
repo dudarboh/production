@@ -1,9 +1,11 @@
-executable = sim-reco.sh
-arguments = "$(input_file) $(out_dir)/$Fd(input_file)$Fn(input_file).edm4hep.root"
+detector = CLD
 
-log = logs/sim-reco-train-job.log
-output = logs/out/$Fn(input_file).log
-error = logs/err/$Fn(input_file).log
+executable = sim-reco.sh
+arguments = "$(detector) $(input_file) $(out_dir)/$Fd(input_file)$Fn(input_file).edm4hep.root"
+
+log = logs/$(detector)/sim-reco.log
+output = logs/$(detector)/out/$Fn(input_file).log
+error = logs/$(detector)/err/$Fn(input_file).log
 
 # request_cpus = 1
 # request_memory = 3GB
@@ -28,7 +30,7 @@ when_to_transfer_output = ON_EXIT
 transfer_input_files    = ""
 transfer_output_files   = ""
 
-out_dir = /eos/experiment/drdcalo/wg1/mlpf-prod-2026/sim-reco/CLD/val
+out_dir = /eos/experiment/drdcalo/wg1/mlpf-prod-2026/sim-reco/$(detector)/val
 
 queue input_file matching files /eos/experiment/drdcalo/wg1/mlpf-prod-2026/gen/val/gun_in_cone/*.hepmc
 
