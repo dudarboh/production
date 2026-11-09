@@ -73,7 +73,10 @@ def main(detector, input_file, output_file):
         for link_collection in config.LINK_COLLECTIONS:
             for link in sorted(event.get(link_collection), key=lambda link: link.getWeight()):
                 from_id = link.getFrom().getObjectID()
-                mc_particle = link.getTo().getParticle() if hasattr(link.getTo(), "getParticle") else link.getTo()
+                target = link.getTo()
+                if hasattr(target, "getContributions"):
+                    target = max(target.getContributions(), key=lambda contribution: contribution.getEnergy())
+                mc_particle = target.getParticle() if hasattr(target, "getParticle") else target
                 truth_id_by_key[(from_id.collectionID, from_id.index)] = mc_particle.getObjectID().index
 
         hits = []
