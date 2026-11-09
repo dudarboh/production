@@ -4,13 +4,13 @@ set -e
 cd ILD/ILDConfig
 ddsim \
   --steeringFile "ddsim_steer.py" \
-  --compactFile "${K4GEO}/FCCee/ILD_FCCee/compact/ILD_FCCee_v02/ILD_FCCee_v02.xml" \
+  --compactFile "${K4GEO}/FCCee/ILD_FCCee/compact/ILD_FCCee_v01/ILD_FCCee_v01.xml" \
   --inputFiles "../../gen.hepmc" \
   --outputFile "../../sim.edm4hep.root" \
   --numberOfEvents -1
 
 k4run ILDReconstruction.py \
-  --detectorModel "ILD_FCCee_v02" \
+  --detectorModel "ILD_FCCee_v01" \
   --inputFiles "../../sim.edm4hep.root" \
   --outputFileBase "../../rec" \
   --num-events -1
