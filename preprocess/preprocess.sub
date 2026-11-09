@@ -1,0 +1,33 @@
+executable = preprocess.sh
+arguments = "CLD $(input_file) $(out_dir)/$Fd(input_file)$Fn(input_file).parquet"
+
+log = logs/preprocessing_job.log
+output = logs/out/$Fn(input_file).log
+error = logs/err/$Fn(input_file).log
+
+# request_cpus = 1
+# request_memory = 3GB
+# request_disk = 20GB
+
++AccountingGroup = "group_u_FCC.local_gen"
+MY.WantOS = "el9"
+
+# espresso     = 20 minutes
+# microcentury = 1 hour
+# longlunch    = 2 hours
+# workday      = 8 hours
+# tomorrow     = 1 day
+# testmatch    = 3 days
+# nextweek     = 1 week
++JobFlavour = "espresso"
+
+max_retries = 3
+
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+transfer_input_files    = ""
+transfer_output_files   = ""
+
+out_dir = /eos/experiment/drdcalo/wg1/mlpf-prod-2026/preprocessed/CLD/val
+
+queue input_file matching files /eos/experiment/drdcalo/wg1/mlpf-prod-2026/sim-reco/CLD/val/gun_in_cone/*.edm4hep.root
