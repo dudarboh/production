@@ -11,6 +11,7 @@ ddsim \
 
 k4run ILDReconstruction.py \
   --detectorModel "ILD_FCCee_v01" \
+  --trackMerge \
   --inputFiles "../../sim.edm4hep.root" \
   --outputFileBase "../../rec" \
   --num-events -1
