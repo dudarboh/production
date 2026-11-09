@@ -197,9 +197,45 @@ if not reco_args.native:
         }
         algList.append(collPatcherRec)
 
-        io_handler.add_edm4hep_writer(f"{reco_args.outputBasename}_REC.edm4hep.root", ["keep *"])
-        # FIXME: needs https://github.com/key4hep/k4FWCore/issues/226
-        # <DST output for edm4hep>
+    # output_commands = ["keep *"]
+    output_commands = ["drop *"]
+    keep_cols = [
+        "VXDTrackerHits", 
+        "VXDTrackerHitRelations", 
+        "VertexBarrelCollection", 
+        "VXDEndcapTrackerHits", 
+        "VXDEndcapTrackerHitRelations", 
+        "VertexEndcapCollection", 
+        "ITrackerHits", 
+        "InnerTrackerBarrelHitsRelations", 
+        "InnerTrackerBarrelCollection", 
+        "ITrackerEndcapHits", 
+        "InnerTrackerEndcapHitsRelations", 
+        "InnerTrackerEndcapCollection", 
+        "OTrackerHits", 
+        "OuterTrackerBarrelHitsRelations", 
+        "OuterTrackerBarrelCollection", 
+        "OTrackerEndcapHits", 
+        "OuterTrackerEndcapHitsRelations", 
+        "OuterTrackerEndcapCollection",
+        "MCParticles",
+        "PandoraPFOs",
+        "SiTracks_Refitted",
+        "PandoraClusters",
+        "CalohitMCTruthLink",
+        "SiTracksMCTruthLink",
+        "ECALBarrel",
+        "ECALEndcap",
+        "HCALBarrel",
+        "HCALEndcap",
+        "HCALOther",
+        "MUON"
+    ]
+    for col in keep_cols:
+        output_commands.append(f"keep {col}")
+
+    io_handler.add_edm4hep_writer(f"{reco_args.outputBasename}_REC.edm4hep.root", output_commands)
+
 
     # We need to attach all the necessary converters
     io_handler.finalize_converters()
