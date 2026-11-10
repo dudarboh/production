@@ -10,3 +10,4 @@ HIT_COLLECTIONS = {
     "HCALOther": ("HCAL", "TOTAL"),
     "MUON": ("MUON", "TOTAL"),
 }
+PFO_COLLECTION = "PandoraPFOs"

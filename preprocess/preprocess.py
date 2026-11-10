@@ -62,12 +62,53 @@ SCHEMA = pa.schema({
                                 "vz": f32,
                                 "generator_status": i32})),
 })
+PANDORA_SCHEMA = pa.schema({
+    "event_id": pa.int64(),
+    "hits": pa.list_(pa.struct({"pfo_id": i32})),
+    "tracks": pa.list_(pa.struct({"pfo_id": i32})),
+    "pfos": pa.list_(pa.struct({
+                                "id": i32,
+                                "pid": i32,
+                                "px": f32,
+                                "py": f32,
+                                "pz": f32,
+                                "E": f32})),
+})
 
 
-def main(detector, input_file, output_file):
+def pandora_row(event, config, event_id, hit_id_by_key, track_id_by_key):
+    hit_pfo_ids, track_pfo_ids, pfos = [-1] * len(hit_id_by_key), [-1] * len(track_id_by_key), []
+    for pfo in event.get(config.PFO_COLLECTION):
+        momentum = pfo.getMomentum()
+        for cluster in pfo.getClusters():
+            for hit in cluster.getHits():
+                key = (hit.getObjectID().collectionID, hit.getObjectID().index)
+                if key in hit_id_by_key:
+                    hit_pfo_ids[hit_id_by_key[key]] = len(pfos)
+        for track in pfo.getTracks():
+            key = (track.getObjectID().collectionID, track.getObjectID().index)
+            if key in track_id_by_key:
+                track_pfo_ids[track_id_by_key[key]] = len(pfos)
+        pfos.append({
+            "id": len(pfos),
+            "pid": pfo.getPDG(),
+            "px": momentum.x,
+            "py": momentum.y,
+            "pz": momentum.z,
+            "E": pfo.getEnergy(),
+        })
+    return {
+        "event_id": event_id,
+        "hits": [{"pfo_id": pfo_id} for pfo_id in hit_pfo_ids],
+        "tracks": [{"pfo_id": pfo_id} for pfo_id in track_pfo_ids],
+        "pfos": pfos,
+    }
+
+
+def main(detector, input_file, output_file, pandora_output_file=None):
     config = importlib.import_module(f"config_{detector}")
     events = podio.root_io.Reader(input_file).get("events")
-    rows = []
+    rows, pandora_rows = [], []
     for event_id, event in enumerate(events):
         truth_id_by_key = {}
         for link_collection in config.LINK_COLLECTIONS:
@@ -79,7 +120,7 @@ def main(detector, input_file, output_file):
                 mc_particle = target.getParticle() if hasattr(target, "getParticle") else target
                 truth_id_by_key[(from_id.collectionID, from_id.index)] = mc_particle.getObjectID().index
 
-        hits = []
+        hits, hit_id_by_key = [], {}
         for collection_name, (subdet, readout) in config.HIT_COLLECTIONS.items():
             collection = event.get(collection_name)
             for index, hit in enumerate(collection):
@@ -87,6 +128,7 @@ def main(detector, input_file, output_file):
                 if energy <= 0:
                     continue
                 position = hit.getPosition()
+                hit_id_by_key[(collection.getID(), index)] = len(hits)
                 hits.append({
                     "id": len(hits),
                     "x": position.x,
@@ -100,7 +142,7 @@ def main(detector, input_file, output_file):
                     "truth_id": truth_id_by_key.get((collection.getID(), index), -1),
                 })
 
-        tracks = []
+        tracks, track_id_by_key = [], {}
         track_collection = event.get(config.TRACK_COLLECTION)
         for index, track in enumerate(track_collection):
             states = {state.location: state for state in track.getTrackStates()}
@@ -122,6 +164,7 @@ def main(detector, input_file, output_file):
             jacobian_calo = np.array([[-py_calo, -px_calo / calo.omega, 0], [px_calo, -py_calo / calo.omega, 0], [0, -pz_calo / calo.omega, pt_calo]])
             sigma_calo = np.sqrt(np.diag(jacobian_calo @ covariance_calo @ jacobian_calo.T))
 
+            track_id_by_key[(track_collection.getID(), index)] = len(tracks)
             tracks.append({
                 "id": len(tracks),
                 "x_ip": ip.referencePoint.x - ip.D0 * np.sin(ip.phi),
@@ -172,9 +215,14 @@ def main(detector, input_file, output_file):
             })
 
         rows.append({"event_id": event_id, "hits": hits, "tracks": tracks, "truth_particles": truth_particles})
+        if pandora_output_file:
+            pandora_rows.append(pandora_row(event, config, event_id, hit_id_by_key, track_id_by_key))
 
     schema = SCHEMA.with_metadata({"detector": detector, "bz_tesla": str(config.BZ_TESLA)})
     pq.write_table(pa.Table.from_pylist(rows, schema=schema), output_file, compression="zstd", compression_level=19)
+    if pandora_output_file:
+        pandora_table = pa.Table.from_pylist(pandora_rows, schema=PANDORA_SCHEMA.with_metadata(schema.metadata))
+        pq.write_table(pandora_table, pandora_output_file, compression="zstd", compression_level=19)
 
 
 if __name__ == "__main__":
@@ -182,5 +230,6 @@ if __name__ == "__main__":
     parser.add_argument("--detector", required=True, help="loads config_<detector>.py, e.g. CLD")
     parser.add_argument("--input-file", required=True, help="EDM4hep ROOT file")
     parser.add_argument("--output-file", required=True, help="Parquet file to write")
+    parser.add_argument("--pandora-output-file", help="Parquet file for the Pandora PFOs, with pfo_id per hit and track")
     args = parser.parse_args()
-    main(args.detector, args.input_file, args.output_file)
+    main(args.detector, args.input_file, args.output_file, args.pandora_output_file)

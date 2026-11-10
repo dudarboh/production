@@ -22,3 +22,4 @@ HIT_COLLECTIONS = {
     "HcalEndcapRingCollectionRec": ("HCAL", "TOTAL"),
     "MUON": ("MUON", "TOTAL"),
 }
+PFO_COLLECTION = "PandoraPFOs"
