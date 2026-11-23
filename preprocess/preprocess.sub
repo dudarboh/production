@@ -3,7 +3,7 @@ if ! defined detector
     detector = CLD
 endif
 if ! defined split
-    split = val
+    split = test
 endif
 if ! defined sample
     sample = *
