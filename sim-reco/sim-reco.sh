@@ -34,7 +34,7 @@ setup_key4hep_environment
 timeout 300 xrdcp -fs ${input_file} gen.hepmc
 timeout 300 xrdcp -rfs ${project_dir}/${detector} .
 
-bash ${detector}/run.sh
+(source ${detector}/run.sh)
 
 timeout 300 xrdcp rec.edm4hep.root "${output_file}"
 

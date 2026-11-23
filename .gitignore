@@ -1,3 +1,6 @@
 logs/
 __pycache__/
 sandbox/
+sim-reco/ALFA/k4geo/
+sim-reco/ALFA/k4RecCalorimeter/
+sim-reco/ALFA/k4RecTracker/
