@@ -36,7 +36,6 @@ timeout 300 xrdcp -rfs ${project_dir}/${detector} .
 
 (source ${detector}/run.sh)
 
-mkdir -p "$(dirname "${output_file}")"
 timeout 300 xrdcp rec.edm4hep.root "${output_file}"
 
 t2=$(date +%s)
