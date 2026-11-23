@@ -3,8 +3,8 @@ set -e
 
 t1=$(date +%s)
 
-if [[ $# -ne 3 ]]; then
-  echo "Usage: $0 <detector> <input_file> <output_file>"
+if [[ $# -lt 3 ]]; then
+  echo "Usage: $0 <detector> <input_file> <output_file> [preprocess.py options, e.g. --particles pandora --tracker-hits]"
   exit 1
 fi
 
@@ -35,21 +35,11 @@ timeout 300 xrdcp -fs ${input_file} rec.edm4hep.root
 timeout 300 xrdcp -fs ${project_dir}/preprocess.py .
 timeout 300 xrdcp -fs ${project_dir}/config_${detector}.py .
 
-if grep -q PFO_COLLECTION config_${detector}.py; then
-  python3 preprocess.py \
-          --detector ${detector} \
-          --input-file rec.edm4hep.root \
-          --output-file out.parquet \
-          --pandora-output-file pandora.parquet
-  pandora_output_file="$(dirname "${output_file}")/pandora/$(basename "${output_file}")"
-  mkdir -p "$(dirname "${pandora_output_file}")"
-  timeout 300 xrdcp pandora.parquet "${pandora_output_file}"
-else
-  python3 preprocess.py \
-          --detector ${detector} \
-          --input-file rec.edm4hep.root \
-          --output-file out.parquet
-fi
+python3 preprocess.py \
+        --detector ${detector} \
+        --input-file rec.edm4hep.root \
+        --output-file out.parquet \
+        "${@:4}"
 
 timeout 300 xrdcp out.parquet "${output_file}"
 

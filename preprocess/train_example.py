@@ -29,7 +29,7 @@ EVENTS_PER_FILE = 100
 def event_to_tensors(event):
     hits = {field: ak.to_numpy(event.hits[field]) for field in event.hits.fields}
     tracks = {field: ak.to_numpy(event.tracks[field]) for field in event.tracks.fields}
-    truth = {field: ak.to_numpy(event.truth_particles[field]) for field in event.truth_particles.fields}
+    truth = {field: ak.to_numpy(event.truth[field]) for field in event.truth.fields}
     n_tracks = len(tracks["id"])
     inputs = {
         "pos": torch.tensor(np.stack([np.concatenate([hits[c], tracks[c + "_calo"]]) for c in "xyz"], axis=1)),

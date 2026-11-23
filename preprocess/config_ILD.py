@@ -1,6 +1,6 @@
 BZ_TESLA = 2.0
 MC_COLLECTION = "MCParticles"
-TRACK_COLLECTION = "MarlinTrkTracks"
+TRACK_COLLECTIONS = {"tracks": "MarlinTrkTracks"}
 # Later collections overwrite earlier ones, so direct MC links take precedence over the sim-hit fallback
 LINK_COLLECTIONS = [
     "EcalBarrelRelationsSimRec",
@@ -22,4 +22,4 @@ HIT_COLLECTIONS = {
     "HcalEndcapRingCollectionRec": ("HCAL", "TOTAL"),
     "MUON": ("MUON", "TOTAL"),
 }
-PFO_COLLECTION = "PandoraPFOs"
+PARTICLE_COLLECTIONS = {"pandora": "PandoraPFOs"}

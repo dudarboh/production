@@ -1,6 +1,6 @@
 BZ_TESLA = 2.0
 MC_COLLECTION = "MCParticles"
-TRACK_COLLECTION = "TracksFromGenParticles"
+TRACK_COLLECTIONS = {"tracks": "TracksFromGenParticles"}
 LINK_COLLECTIONS = ["SCEPCal_CaloHitMCParticleLinks", "DRTube_CaloHitMCParticleLinks", "TracksFromGenParticlesAssociation", "MSTrackerHitRelations"]
 HIT_COLLECTIONS = {
     "SCEPCal_digi_cheren": ("ECAL", "CHER"),
