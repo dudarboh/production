@@ -1,5 +1,18 @@
 executable = preprocess.sh
-arguments = "CLD $(input_file) $(out_dir)/$Fd(input_file)$Fn(input_file).parquet"
+if ! defined detector
+    detector = CLD
+endif
+if ! defined split
+    split = val
+endif
+if ! defined sample
+    sample = *
+endif
+if ! defined options
+    options = --particles pandora
+endif
+base = /eos/experiment/drdcalo/wg1/mlpf-prod-2026
+arguments = "$(detector) $(input_file) $(base)/preprocessed/$(detector)/$(split)/$Fd(input_file)$Fn(input_file).parquet $(options)"
 
 log = logs/preprocessing_job.log
 output = logs/out/$Fn(input_file).log
@@ -28,6 +41,4 @@ when_to_transfer_output = ON_EXIT
 transfer_input_files    = ""
 transfer_output_files   = ""
 
-out_dir = /eos/experiment/drdcalo/wg1/mlpf-prod-2026/preprocessed/CLD/val
-
-queue input_file matching files /eos/experiment/drdcalo/wg1/mlpf-prod-2026/sim-reco/CLD/val/gun_in_cone/*.edm4hep.root
+queue input_file matching files $(base)/sim-reco/$(detector)/$(split)/$(sample)/*.edm4hep.root

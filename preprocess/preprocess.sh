@@ -41,6 +41,7 @@ python3 preprocess.py \
         --output-file out.parquet \
         "${@:4}"
 
+mkdir -p "$(dirname "${output_file}")"
 timeout 300 xrdcp out.parquet "${output_file}"
 
 t2=$(date +%s)
