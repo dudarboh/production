@@ -11,7 +11,12 @@ endif
 if ! defined options
     options = --particles pandora
 endif
-base = /eos/experiment/drdcalo/wg1/mlpf-prod-2026
+if ! defined base
+    base = /eos/experiment/drdcalo/wg1/mlpf-prod-2026
+endif
+if ! defined input_dir
+    input_dir = sim-reco
+endif
 arguments = "$(detector) $(input_file) $(base)/preprocessed/$(detector)/$(split)/$Fd(input_file)$Fn(input_file).parquet $(options)"
 
 log = logs/preprocessing_job.log
@@ -41,4 +46,4 @@ when_to_transfer_output = ON_EXIT
 transfer_input_files    = ""
 transfer_output_files   = ""
 
-queue input_file matching files $(base)/sim-reco/$(detector)/$(split)/$(sample)/*.edm4hep.root
+queue input_file matching files $(base)/$(input_dir)/$(detector)/$(split)/$(sample)/*.edm4hep.root
