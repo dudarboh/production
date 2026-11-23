@@ -41,6 +41,15 @@ python3 preprocess.py \
         --output-file out.parquet \
         "${@:4}"
 
+# mkdir -p on the absolute path fails in the group folder: create only the missing folders, from the deepest existing one
+output_dir=$(dirname "${output_file}")
+if [ ! -d "${output_dir}" ]; then
+  existing_dir=${output_dir}
+  while [ ! -d "${existing_dir}" ]; do
+    existing_dir=$(dirname "${existing_dir}")
+  done
+  (cd "${existing_dir}" && mkdir -p "${output_dir#${existing_dir}/}")
+fi
 timeout 300 xrdcp out.parquet "${output_file}"
 
 t2=$(date +%s)
