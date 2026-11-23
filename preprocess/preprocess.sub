@@ -9,7 +9,7 @@ if ! defined sample
     sample = *
 endif
 if ! defined options
-    options = --particles pandora
+    options = --particles pandora --tracker-hits
 endif
 if ! defined base
     base = /eos/experiment/drdcalo/wg1/mlpf-prod-2026
