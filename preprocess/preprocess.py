@@ -77,6 +77,195 @@ TRUTH_FIELDS = {
 }
 
 
+def main(detector, input_file, output_file, track_names, particle_names, tracker_hits):
+    config = importlib.import_module(f"config_{detector}")
+    records = Records()
+    for event in podio.root_io.Reader(input_file).get("events"):
+        records.new_event(event, config.LINK_COLLECTIONS)
+        records.add_calo_hits("hits", config.HIT_COLLECTIONS)
+        for name in track_names:
+            records.add_tracks(name, config.TRACK_COLLECTIONS[name], config.BZ_TESLA)
+        if tracker_hits:
+            records.add_tracker_hits("tracker_hits", config.TRACKER_HIT_COLLECTIONS)
+        for name in particle_names:
+            records.add_particles(name, config.PARTICLE_COLLECTIONS[name])
+        records.add_truth("truth", config.MC_COLLECTION)
+    records.write(output_file, {"detector": detector, "bz_tesla": str(config.BZ_TESLA)})
+
+
+class Records:
+    """The rows of the output file, one per event, and the fields, kind and EDM4hep collections of every record.
+    A link is the field <record>_id on a hit or track: the row of that record in the same event, -1 = none."""
+    def __init__(self):
+        self.rows, self.fields, self.sources = [], {}, {}
+
+    def new_event(self, event, link_collections):
+        self.event = event
+        self.row = {"event_id": len(self.rows)}
+        self.rows.append(self.row)
+        self.keys, self.track_hit_keys = {}, {}
+        self.mc_index = mc_index_by_key(event, link_collections)
+
+    def add_record(self, name, objects, keys, fields, kind, collections):
+        self.row[name] = objects
+        if keys is not None:
+            self.keys[name] = keys
+        self.fields.setdefault(name, dict(fields))
+        self.sources[name] = {"kind": kind, "collections": collections}
+
+    def add_link(self, record, target, index_by_key):
+        """Set <target>_id on every object of record from the object's EDM4hep key."""
+        for obj, key in zip(self.row[record], self.keys[record]):
+            obj[f"{target}_id"] = index_by_key.get(key, -1)
+        self.fields[record][f"{target}_id"] = i32
+
+    def add_calo_hits(self, name, collections):
+        """CalorimeterHits (or SimTrackerHits used as calorimeter hits) with E > 0. collections: {name: (subdet, readout)}."""
+        hits, keys = [], []
+        for collection_name, (subdet, readout) in collections.items():
+            for hit in self.event.get(collection_name):
+                energy = hit.getEnergy() if hasattr(hit, "getEnergy") else hit.getEDep()
+                if energy <= 0:
+                    continue
+                position = hit.getPosition()
+                keys.append(object_key(hit))
+                hits.append({
+                    "id": len(hits),
+                    "x": position.x,
+                    "y": position.y,
+                    "z": position.z,
+                    "E": energy,
+                    "t": hit.getTime(),
+                    "cell_id": hit.getCellID(),
+                    "subdet": SUBDET_CODES[subdet],
+                    "readout": READOUT_CODES[readout],
+                })
+        self.add_record(name, hits, keys, CALO_HIT_FIELDS, "calo_hits", list(collections))
+
+    def add_tracks(self, name, collection, bz_tesla):
+        """Tracks with a state at the IP and at the calorimeter; momenta from the curvature in the field bz_tesla."""
+        tracks, keys, hit_keys = [], [], []
+        for track in self.event.get(collection):
+            states = {state.location: state for state in track.getTrackStates()}
+            ip = states.get(edm4hep.TrackState.AtIP)
+            calo = states.get(edm4hep.TrackState.AtCalorimeter, states.get(edm4hep.TrackState.AtLastHit))
+            if ip is None or calo.omega == 0:
+                continue
+            momentum_ip, sigma_ip = momentum_and_sigma(ip, bz_tesla)
+            momentum_calo, sigma_calo = momentum_and_sigma(calo, bz_tesla)
+            keys.append(object_key(track))
+            hit_keys.append([object_key(hit) for hit in track.getTrackerHits()])
+            tracks.append({
+                "id": len(tracks),
+                "x_ip": ip.referencePoint.x - ip.D0 * np.sin(ip.phi),
+                "y_ip": ip.referencePoint.y + ip.D0 * np.cos(ip.phi),
+                "z_ip": ip.referencePoint.z + ip.Z0,
+                "px_ip": momentum_ip[0],
+                "py_ip": momentum_ip[1],
+                "pz_ip": momentum_ip[2],
+                "sigma_px_ip": sigma_ip[0],
+                "sigma_py_ip": sigma_ip[1],
+                "sigma_pz_ip": sigma_ip[2],
+                "x_calo": calo.referencePoint.x,
+                "y_calo": calo.referencePoint.y,
+                "z_calo": calo.referencePoint.z,
+                "px_calo": momentum_calo[0],
+                "py_calo": momentum_calo[1],
+                "pz_calo": momentum_calo[2],
+                "sigma_px_calo": sigma_calo[0],
+                "sigma_py_calo": sigma_calo[1],
+                "sigma_pz_calo": sigma_calo[2],
+                "charge": int(np.sign(ip.omega)),
+                "chi2_ndf": track.getChi2() / max(track.getNdf(), 1),
+            })
+        self.add_record(name, tracks, keys, TRACK_FIELDS, "tracks", [collection])
+        self.track_hit_keys[name] = hit_keys
+
+    def add_tracker_hits(self, name, collections):
+        """TrackerHits with <tracks record>_id for every track record added before.
+        collections: {name: (subdet, TrackerHit -> SimTrackerHit link collection)}."""
+        hits, keys = [], []
+        for collection_name, (subdet, link_collection) in collections.items():
+            self.mc_index.update(mc_index_by_key(self.event, [link_collection]))
+            for hit in self.event.get(collection_name):
+                position = hit.getPosition()
+                keys.append(object_key(hit))
+                hits.append({
+                    "id": len(hits),
+                    "x": position.x,
+                    "y": position.y,
+                    "z": position.z,
+                    "E": hit.getEDep(),
+                    "t": hit.getTime(),
+                    "cell_id": hit.getCellID(),
+                    "subdet": TRACKER_SUBDET_CODES[subdet],
+                })
+        self.add_record(name, hits, keys, TRACKER_HIT_FIELDS, "tracker_hits", list(collections))
+        for track_record, hit_keys_per_track in self.track_hit_keys.items():
+            track_by_hit_key = {key: track for track, hit_keys in enumerate(hit_keys_per_track) for key in hit_keys}
+            self.add_link(name, track_record, track_by_hit_key)
+
+    def add_particles(self, name, collection):
+        """ReconstructedParticles, with <name>_id on the calorimeter hits and tracks added before."""
+        particles, index_by_key = [], {}
+        for particle in self.event.get(collection):
+            for cluster in particle.getClusters():
+                for hit in cluster.getHits():
+                    index_by_key[object_key(hit)] = len(particles)
+            for track in particle.getTracks():
+                index_by_key[object_key(track)] = len(particles)
+            momentum = particle.getMomentum()
+            particles.append({
+                "id": len(particles),
+                "pid": particle.getPDG(),
+                "charge": int(particle.getCharge()),
+                "px": momentum.x,
+                "py": momentum.y,
+                "pz": momentum.z,
+                "E": particle.getEnergy(),
+            })
+        self.add_record(name, particles, None, PARTICLE_FIELDS, "particles", [collection])
+        for record in self.keys:
+            if self.sources[record]["kind"] in ("calo_hits", "tracks"):
+                self.add_link(record, name, index_by_key)
+
+    def add_truth(self, name, collection):
+        """The MC particles linked to any hit or track added before, with <name>_id on all of them."""
+        all_keys = [key for keys in self.keys.values() for key in keys]
+        mc_indices = sorted({self.mc_index[key] for key in all_keys if key in self.mc_index})
+        truth_id_by_mc_index = {mc_index: truth_id for truth_id, mc_index in enumerate(mc_indices)}
+        truth_id_by_key = {key: truth_id_by_mc_index[self.mc_index[key]] for key in all_keys if key in self.mc_index}
+        mc_particles = self.event.get(collection)
+        truth = []
+        for truth_id, mc_index in enumerate(mc_indices):
+            mc = mc_particles[mc_index]
+            momentum, vertex = mc.getMomentum(), mc.getVertex()
+            truth.append({
+                "id": truth_id,
+                "pid": mc.getPDG(),
+                "charge": int(mc.getCharge()),
+                "px": momentum.x,
+                "py": momentum.y,
+                "pz": momentum.z,
+                "E": mc.getEnergy(),
+                "mc_index": mc_index,
+                "vx": vertex.x,
+                "vy": vertex.y,
+                "vz": vertex.z,
+                "generator_status": mc.getGeneratorStatus(),
+            })
+        self.add_record(name, truth, None, TRUTH_FIELDS, "truth_particles", [collection])
+        for record in self.keys:
+            self.add_link(record, name, truth_id_by_key)
+
+    def write(self, path, metadata):
+        record_types = {name: pa.list_(pa.struct(fields)) for name, fields in self.fields.items()}
+        file_metadata = {**metadata, "records": json.dumps(self.sources)}
+        schema = pa.schema({"event_id": pa.int64(), **record_types}, metadata=file_metadata)
+        table = pa.Table.from_pylist(self.rows, schema=schema)
+        pq.write_table(table, path, compression="zstd", compression_level=19)
+
+
 def object_key(obj):
     object_id = obj.getObjectID()
     return (object_id.collectionID, object_id.index)
@@ -95,208 +284,15 @@ def mc_index_by_key(event, link_collections):
     return mc_index
 
 
-def read_calo_hits(event, hit_collections):
-    hits, keys = [], []
-    for collection_name, (subdet, readout) in hit_collections.items():
-        for hit in event.get(collection_name):
-            energy = hit.getEnergy() if hasattr(hit, "getEnergy") else hit.getEDep()
-            if energy <= 0:
-                continue
-            position = hit.getPosition()
-            keys.append(object_key(hit))
-            hits.append({
-                "id": len(hits),
-                "x": position.x,
-                "y": position.y,
-                "z": position.z,
-                "E": energy,
-                "t": hit.getTime(),
-                "cell_id": hit.getCellID(),
-                "subdet": SUBDET_CODES[subdet],
-                "readout": READOUT_CODES[readout],
-            })
-    return hits, keys
-
-
-def read_tracker_hits(event, tracker_hit_collections):
-    hits, keys = [], []
-    for collection_name, (subdet, _) in tracker_hit_collections.items():
-        for hit in event.get(collection_name):
-            position = hit.getPosition()
-            keys.append(object_key(hit))
-            hits.append({
-                "id": len(hits),
-                "x": position.x,
-                "y": position.y,
-                "z": position.z,
-                "E": hit.getEDep(),
-                "t": hit.getTime(),
-                "cell_id": hit.getCellID(),
-                "subdet": TRACKER_SUBDET_CODES[subdet],
-            })
-    return hits, keys
-
-
-def read_tracks(event, collection_name, bz_tesla):
-    """Tracks with a state at the IP and at the calorimeter. Returns rows, keys, and the tracker hit keys of each track."""
-    tracks, keys, hit_keys = [], [], []
-    for track in event.get(collection_name):
-        states = {state.location: state for state in track.getTrackStates()}
-        ip = states.get(edm4hep.TrackState.AtIP)
-        calo = states.get(edm4hep.TrackState.AtCalorimeter, states.get(edm4hep.TrackState.AtLastHit))
-        if ip is None or calo.omega == 0:
-            continue
-        params = [edm4hep.TrackParams.phi, edm4hep.TrackParams.omega, edm4hep.TrackParams.tanLambda]
-
-        pt_ip = GEV_PER_TESLA_MM * bz_tesla / abs(ip.omega)
-        px_ip, py_ip, pz_ip = pt_ip * np.cos(ip.phi), pt_ip * np.sin(ip.phi), pt_ip * ip.tanLambda
-        covariance_ip = np.array([[ip.covMatrix.getValue(a, b) for b in params] for a in params])
-        jacobian_ip = np.array([[-py_ip, -px_ip / ip.omega, 0], [px_ip, -py_ip / ip.omega, 0], [0, -pz_ip / ip.omega, pt_ip]])
-        sigma_ip = np.sqrt(np.diag(jacobian_ip @ covariance_ip @ jacobian_ip.T))
-
-        pt_calo = GEV_PER_TESLA_MM * bz_tesla / abs(calo.omega)
-        px_calo, py_calo, pz_calo = pt_calo * np.cos(calo.phi), pt_calo * np.sin(calo.phi), pt_calo * calo.tanLambda
-        covariance_calo = np.array([[calo.covMatrix.getValue(a, b) for b in params] for a in params])
-        jacobian_calo = np.array([[-py_calo, -px_calo / calo.omega, 0], [px_calo, -py_calo / calo.omega, 0], [0, -pz_calo / calo.omega, pt_calo]])
-        sigma_calo = np.sqrt(np.diag(jacobian_calo @ covariance_calo @ jacobian_calo.T))
-
-        keys.append(object_key(track))
-        hit_keys.append([object_key(hit) for hit in track.getTrackerHits()])
-        tracks.append({
-            "id": len(tracks),
-            "x_ip": ip.referencePoint.x - ip.D0 * np.sin(ip.phi),
-            "y_ip": ip.referencePoint.y + ip.D0 * np.cos(ip.phi),
-            "z_ip": ip.referencePoint.z + ip.Z0,
-            "px_ip": px_ip,
-            "py_ip": py_ip,
-            "pz_ip": pz_ip,
-            "sigma_px_ip": sigma_ip[0],
-            "sigma_py_ip": sigma_ip[1],
-            "sigma_pz_ip": sigma_ip[2],
-            "x_calo": calo.referencePoint.x,
-            "y_calo": calo.referencePoint.y,
-            "z_calo": calo.referencePoint.z,
-            "px_calo": px_calo,
-            "py_calo": py_calo,
-            "pz_calo": pz_calo,
-            "sigma_px_calo": sigma_calo[0],
-            "sigma_py_calo": sigma_calo[1],
-            "sigma_pz_calo": sigma_calo[2],
-            "charge": int(np.sign(ip.omega)),
-            "chi2_ndf": track.getChi2() / max(track.getNdf(), 1),
-        })
-    return tracks, keys, hit_keys
-
-
-def read_particles(event, collection_name):
-    """ReconstructedParticles. Returns rows and particle index by key of their calorimeter hits and tracks."""
-    particles, index_by_key = [], {}
-    for particle in event.get(collection_name):
-        for cluster in particle.getClusters():
-            for hit in cluster.getHits():
-                index_by_key[object_key(hit)] = len(particles)
-        for track in particle.getTracks():
-            index_by_key[object_key(track)] = len(particles)
-        momentum = particle.getMomentum()
-        particles.append({
-            "id": len(particles),
-            "pid": particle.getPDG(),
-            "charge": int(particle.getCharge()),
-            "px": momentum.x,
-            "py": momentum.y,
-            "pz": momentum.z,
-            "E": particle.getEnergy(),
-        })
-    return particles, index_by_key
-
-
-def read_truth(event, mc_collection, mc_indices):
-    truth = []
-    mc_particles = event.get(mc_collection)
-    for truth_id, mc_index in enumerate(mc_indices):
-        mc = mc_particles[mc_index]
-        momentum, vertex = mc.getMomentum(), mc.getVertex()
-        truth.append({
-            "id": truth_id,
-            "pid": mc.getPDG(),
-            "charge": int(mc.getCharge()),
-            "px": momentum.x,
-            "py": momentum.y,
-            "pz": momentum.z,
-            "E": mc.getEnergy(),
-            "mc_index": mc_index,
-            "vx": vertex.x,
-            "vy": vertex.y,
-            "vz": vertex.z,
-            "generator_status": mc.getGeneratorStatus(),
-        })
-    return truth
-
-
-def add_links(objects, keys, record_name, index_by_key):
-    for obj, key in zip(objects, keys):
-        obj[f"{record_name}_id"] = index_by_key.get(key, -1)
-
-
-def record_type(fields, linked_records):
-    link_fields = {f"{name}_id": i32 for name in linked_records}
-    return pa.list_(pa.struct({**fields, **link_fields}))
-
-
-def main(detector, input_file, output_file, track_collections, particle_collections, tracker_hits):
-    config = importlib.import_module(f"config_{detector}")
-    particle_names = ["truth", *particle_collections]
-    link_collections = list(config.LINK_COLLECTIONS)
-    if tracker_hits:
-        link_collections += [link for _, link in config.TRACKER_HIT_COLLECTIONS.values()]
-    events = podio.root_io.Reader(input_file).get("events")
-    rows = []
-    for event_id, event in enumerate(events):
-        mc_index = mc_index_by_key(event, link_collections)
-        hits, hit_keys = read_calo_hits(event, config.HIT_COLLECTIONS)
-        track_records = {name: read_tracks(event, collection, config.BZ_TESLA) for name, collection in track_collections.items()}
-        tracker_hit_rows, tracker_hit_keys = read_tracker_hits(event, config.TRACKER_HIT_COLLECTIONS) if tracker_hits else ([], [])
-
-        all_keys = hit_keys + tracker_hit_keys + [key for _, keys, _ in track_records.values() for key in keys]
-        mc_indices = sorted({mc_index[key] for key in all_keys if key in mc_index})
-        truth_id_by_mc_index = {index: truth_id for truth_id, index in enumerate(mc_indices)}
-        truth_id_by_key = {key: truth_id_by_mc_index[mc_index[key]] for key in all_keys if key in mc_index}
-        index_by_key = {"truth": truth_id_by_key}
-        row = {"event_id": event_id, "hits": hits, "truth": read_truth(event, config.MC_COLLECTION, mc_indices)}
-        for name, collection in particle_collections.items():
-            row[name], index_by_key[name] = read_particles(event, collection)
-
-        for name in particle_names:
-            add_links(hits, hit_keys, name, index_by_key[name])
-        for name, (tracks, keys, _) in track_records.items():
-            for particle_name in particle_names:
-                add_links(tracks, keys, particle_name, index_by_key[particle_name])
-            row[name] = tracks
-        if tracker_hits:
-            add_links(tracker_hit_rows, tracker_hit_keys, "truth", truth_id_by_key)
-            for name, (_, _, hit_keys_per_track) in track_records.items():
-                track_by_hit_key = {key: track for track, keys in enumerate(hit_keys_per_track) for key in keys}
-                add_links(tracker_hit_rows, tracker_hit_keys, name, track_by_hit_key)
-            row["tracker_hits"] = tracker_hit_rows
-        rows.append(row)
-
-    schema = {"event_id": pa.int64(), "hits": record_type(CALO_HIT_FIELDS, particle_names)}
-    records = {"hits": {"kind": "calo_hits", "collections": list(config.HIT_COLLECTIONS)}}
-    for name, collection in track_collections.items():
-        schema[name] = record_type(TRACK_FIELDS, particle_names)
-        records[name] = {"kind": "tracks", "collections": [collection]}
-    if tracker_hits:
-        schema["tracker_hits"] = record_type(TRACKER_HIT_FIELDS, ["truth", *track_collections])
-        records["tracker_hits"] = {"kind": "tracker_hits", "collections": list(config.TRACKER_HIT_COLLECTIONS)}
-    schema["truth"] = record_type(TRUTH_FIELDS, [])
-    records["truth"] = {"kind": "truth_particles", "collections": [config.MC_COLLECTION]}
-    for name, collection in particle_collections.items():
-        schema[name] = record_type(PARTICLE_FIELDS, [])
-        records[name] = {"kind": "particles", "collections": [collection]}
-    metadata = {"detector": detector, "bz_tesla": str(config.BZ_TESLA), "records": json.dumps(records)}
-    schema = pa.schema(schema, metadata=metadata)
-    table = pa.Table.from_pylist(rows, schema=schema)
-    pq.write_table(table, output_file, compression="zstd", compression_level=19)
+def momentum_and_sigma(state, bz_tesla):
+    """Momentum (px, py, pz) [GeV] of a track state and its uncertainty from the (phi, omega, tanLambda) covariance."""
+    pt = GEV_PER_TESLA_MM * bz_tesla / abs(state.omega)
+    px, py, pz = pt * np.cos(state.phi), pt * np.sin(state.phi), pt * state.tanLambda
+    params = [edm4hep.TrackParams.phi, edm4hep.TrackParams.omega, edm4hep.TrackParams.tanLambda]
+    covariance = np.array([[state.covMatrix.getValue(a, b) for b in params] for a in params])
+    jacobian = np.array([[-py, -px / state.omega, 0], [px, -py / state.omega, 0], [0, -pz / state.omega, pt]])
+    sigma = np.sqrt(np.diag(jacobian @ covariance @ jacobian.T))
+    return (px, py, pz), sigma
 
 
 if __name__ == "__main__":
@@ -308,7 +304,4 @@ if __name__ == "__main__":
     parser.add_argument("--particles", nargs="+", default=[], help="particle records, names in PARTICLE_COLLECTIONS")
     parser.add_argument("--tracker-hits", action="store_true", help="write the TRACKER_HIT_COLLECTIONS")
     args = parser.parse_args()
-    config = importlib.import_module(f"config_{args.detector}")
-    tracks = {name: config.TRACK_COLLECTIONS[name] for name in args.tracks}
-    particles = {name: config.PARTICLE_COLLECTIONS[name] for name in args.particles}
-    main(args.detector, args.input_file, args.output_file, tracks, particles, args.tracker_hits)
+    main(args.detector, args.input_file, args.output_file, args.tracks, args.particles, args.tracker_hits)
