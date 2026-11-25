@@ -8,9 +8,12 @@ if ! defined sample
     sample = gun_in_cone
 endif
 base = /eos/experiment/drdcalo/wg1/mlpf-prod-2026
+if ! defined output_dir
+    output_dir = $(base)/sim-reco/$(detector)
+endif
 
 executable = sim-reco.sh
-arguments = "$(detector) $(input_file) $(base)/sim-reco/$(detector)/$(split)/$Fd(input_file)$Fn(input_file).edm4hep.root"
+arguments = "$(detector) $(input_file) $(output_dir)/$(split)/$Fd(input_file)$Fn(input_file).edm4hep.root"
 
 log = logs/$(detector)/sim-reco.log
 output = logs/$(detector)/out/$Fn(input_file).log

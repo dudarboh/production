@@ -25,10 +25,10 @@ echo "output_file ${output_file}"
 
 # Wrapper function avoids passing CLI arguments to the source command
 setup_key4hep_environment() {
-  source /cvmfs/sw-nightlies.hsf.org/key4hep/setup.sh --latest-tags
+  source /cvmfs/sw.hsf.org/key4hep/setup.sh -r 2026-04-08
 }
 # Fail within 5 min if cvmfs hangs; the real source below is then fast, because the files are cached
-timeout 300 bash -c "source /cvmfs/sw-nightlies.hsf.org/key4hep/setup.sh --latest-tags" > /dev/null
+timeout 300 bash -c "source /cvmfs/sw.hsf.org/key4hep/setup.sh -r 2026-04-08" > /dev/null
 setup_key4hep_environment
 
 timeout 300 xrdcp -fs ${input_file} rec.edm4hep.root
