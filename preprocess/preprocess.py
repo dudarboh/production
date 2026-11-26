@@ -1,6 +1,7 @@
 import argparse
 import importlib
 import json
+import pathlib
 
 import edm4hep
 import numpy as np
@@ -77,7 +78,14 @@ TRUTH_FIELDS = {
 }
 
 
-def main(detector, input_file, output_file, track_names, particle_names, tracker_hits):
+def main(detector, input_files, output_dir, track_names, particle_names, tracker_hits):
+    for input_file in input_files:
+        output_file = f"{output_dir}/{pathlib.Path(input_file).stem}.parquet"
+        print(f"{input_file} -> {output_file}")
+        preprocess_file(detector, input_file, output_file, track_names, particle_names, tracker_hits)
+
+
+def preprocess_file(detector, input_file, output_file, track_names, particle_names, tracker_hits):
     config = importlib.import_module(f"config_{detector}")
     records = Records()
     for event in podio.root_io.Reader(input_file).get("events"):
@@ -261,7 +269,10 @@ class Records:
     def write(self, path, metadata):
         record_types = {name: pa.list_(pa.struct(fields)) for name, fields in self.fields.items()}
         file_metadata = {**metadata, "records": json.dumps(self.sources)}
-        schema = pa.schema({"event_id": pa.int64(), **record_types}, metadata=file_metadata)
+        columns = {"event_id": pa.int64(), **record_types}
+        # non-nullable, because awkward reads nullable lists as option types, on which ak.concatenate returns unions
+        fields = [pa.field(name, data_type, nullable=False) for name, data_type in columns.items()]
+        schema = pa.schema(fields, metadata=file_metadata)
         table = pa.Table.from_pylist(self.rows, schema=schema)
         pq.write_table(table, path, compression="zstd", compression_level=19)
 
@@ -296,12 +307,12 @@ def momentum_and_sigma(state, bz_tesla):
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Convert a reconstructed EDM4hep file to the MLPF Parquet format.")
+    parser = argparse.ArgumentParser(description="Convert reconstructed EDM4hep files to the MLPF Parquet format.")
     parser.add_argument("--detector", required=True, help="loads config_<detector>.py, e.g. CLD")
-    parser.add_argument("--input-file", required=True, help="EDM4hep ROOT file")
-    parser.add_argument("--output-file", required=True, help="Parquet file to write")
+    parser.add_argument("--input-files", nargs="+", required=True, help="EDM4hep ROOT files")
+    parser.add_argument("--output-dir", required=True, help="writes <input file name without .root>.parquet here")
     parser.add_argument("--tracks", nargs="+", default=["tracks"], help="track records, names in TRACK_COLLECTIONS")
     parser.add_argument("--particles", nargs="+", default=[], help="particle records, names in PARTICLE_COLLECTIONS")
     parser.add_argument("--tracker-hits", action="store_true", help="write the TRACKER_HIT_COLLECTIONS")
     args = parser.parse_args()
-    main(args.detector, args.input_file, args.output_file, args.tracks, args.particles, args.tracker_hits)
+    main(args.detector, args.input_files, args.output_dir, args.tracks, args.particles, args.tracker_hits)

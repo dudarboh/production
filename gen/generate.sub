@@ -1,5 +1,5 @@
 executable = generate.sh
-arguments = "$(Cluster).$(Process) $(n_events) $Ff(pythia_card) $(output_path)"
+arguments = "$(Cluster).$(Process) $(n_files) $(n_events) $Ff(pythia_card) $(output_path)"
 
 log = logs/$(Cluster).log
 output = logs/out/$(Cluster).$(Process).log
@@ -28,24 +28,24 @@ transfer_output_files   = ""
 
 data_dir = /eos/experiment/drdcalo/wg1/mlpf-prod-2026/gen
 
-queue 10000 n_events, pythia_card, output_path from (
-    100, pythia_cards/p8_ee_tt_ecm365.cmd,           $(data_dir)/train/p8_ee_tt_ecm365
+queue 100 n_files, n_events, pythia_card, output_path from (
+    100, 100, pythia_cards/p8_ee_tt_ecm365.cmd,           $(data_dir)/train/p8_ee_tt_ecm365
 )
 
-# queue 1000 n_events, pythia_card, output_path from (
-#     100, pythia_cards/p8_ee_ee_tchannel_ecm91.cmd,   $(data_dir)/test/p8_ee_ee_tchannel_ecm91
-#     100, pythia_cards/p8_ee_gammagamma_ecm91.cmd,    $(data_dir)/test/p8_ee_gammagamma_ecm91
-#     100, pythia_cards/p8_ee_tt_ecm365.cmd,           $(data_dir)/test/p8_ee_tt_ecm365
-#     100, pythia_cards/p8_ee_WW_ecm160.cmd,           $(data_dir)/test/p8_ee_WW_ecm160
-#     100, pythia_cards/p8_ee_Zcb_ecm91.cmd,           $(data_dir)/test/p8_ee_Zcb_ecm91
-#     100, pythia_cards/p8_ee_Zee_ecm91.cmd,           $(data_dir)/test/p8_ee_Zee_ecm91
-#     100, pythia_cards/p8_ee_ZH_Znunu_ecm240.cmd,     $(data_dir)/test/p8_ee_ZH_Znunu_ecm240
-#     100, pythia_cards/p8_ee_Zmumu_ecm91.cmd,         $(data_dir)/test/p8_ee_Zmumu_ecm91
-#     100, pythia_cards/p8_ee_Ztautau_ecm91.cmd,       $(data_dir)/test/p8_ee_Ztautau_ecm91
-#     100, pythia_cards/p8_ee_Zuds_ecm91.cmd,          $(data_dir)/test/p8_ee_Zuds_ecm91
-#     100, pythia_cards/p8_ee_Zuds_jer_ecm160.cmd,     $(data_dir)/test/p8_ee_Zuds_jer_ecm160
-#     100, pythia_cards/p8_ee_Zuds_jer_ecm240.cmd,     $(data_dir)/test/p8_ee_Zuds_jer_ecm240
-#     100, pythia_cards/p8_ee_Zuds_jer_ecm365.cmd,     $(data_dir)/test/p8_ee_Zuds_jer_ecm365
-#     100, pythia_cards/p8_ee_Zuds_jer_ecm40.cmd,      $(data_dir)/test/p8_ee_Zuds_jer_ecm40
-#     100, pythia_cards/p8_ee_Zuds_jer_ecm91.cmd,      $(data_dir)/test/p8_ee_Zuds_jer_ecm91
+# queue 10 n_files, n_events, pythia_card, output_path from (
+#     100, 100, pythia_cards/p8_ee_ee_tchannel_ecm91.cmd,   $(data_dir)/test/p8_ee_ee_tchannel_ecm91
+#     100, 100, pythia_cards/p8_ee_gammagamma_ecm91.cmd,    $(data_dir)/test/p8_ee_gammagamma_ecm91
+#     100, 100, pythia_cards/p8_ee_tt_ecm365.cmd,           $(data_dir)/test/p8_ee_tt_ecm365
+#     100, 100, pythia_cards/p8_ee_WW_ecm160.cmd,           $(data_dir)/test/p8_ee_WW_ecm160
+#     100, 100, pythia_cards/p8_ee_Zcb_ecm91.cmd,           $(data_dir)/test/p8_ee_Zcb_ecm91
+#     100, 100, pythia_cards/p8_ee_Zee_ecm91.cmd,           $(data_dir)/test/p8_ee_Zee_ecm91
+#     100, 100, pythia_cards/p8_ee_ZH_Znunu_ecm240.cmd,     $(data_dir)/test/p8_ee_ZH_Znunu_ecm240
+#     100, 100, pythia_cards/p8_ee_Zmumu_ecm91.cmd,         $(data_dir)/test/p8_ee_Zmumu_ecm91
+#     100, 100, pythia_cards/p8_ee_Ztautau_ecm91.cmd,       $(data_dir)/test/p8_ee_Ztautau_ecm91
+#     100, 100, pythia_cards/p8_ee_Zuds_ecm91.cmd,          $(data_dir)/test/p8_ee_Zuds_ecm91
+#     100, 100, pythia_cards/p8_ee_Zuds_jer_ecm160.cmd,     $(data_dir)/test/p8_ee_Zuds_jer_ecm160
+#     100, 100, pythia_cards/p8_ee_Zuds_jer_ecm240.cmd,     $(data_dir)/test/p8_ee_Zuds_jer_ecm240
+#     100, 100, pythia_cards/p8_ee_Zuds_jer_ecm365.cmd,     $(data_dir)/test/p8_ee_Zuds_jer_ecm365
+#     100, 100, pythia_cards/p8_ee_Zuds_jer_ecm40.cmd,      $(data_dir)/test/p8_ee_Zuds_jer_ecm40
+#     100, 100, pythia_cards/p8_ee_Zuds_jer_ecm91.cmd,      $(data_dir)/test/p8_ee_Zuds_jer_ecm91
 # )

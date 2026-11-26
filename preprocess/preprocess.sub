@@ -17,11 +17,14 @@ endif
 if ! defined input_dir
     input_dir = sim-reco
 endif
-arguments = "$(detector) $(input_file) $(base)/preprocessed/$(detector)/$(split)/$Fd(input_file)$Fn(input_file).parquet $(options)"
+if ! defined chunks
+    chunks = 10
+endif
+arguments = "$(detector) $(input_dir_path) $(base)/preprocessed/$(detector)/$(split) $(Step) $(chunks) $(options)"
 
 log = logs/preprocessing_job.log
-output = logs/out/$Fn(input_file).log
-error = logs/err/$Fn(input_file).log
+output = logs/out/$(Cluster).$(Process).log
+error = logs/err/$(Cluster).$(Process).log
 
 # request_cpus = 1
 # request_memory = 3GB
@@ -37,7 +40,7 @@ MY.WantOS = "el9"
 # tomorrow     = 1 day
 # testmatch    = 3 days
 # nextweek     = 1 week
-+JobFlavour = "espresso"
++JobFlavour = "microcentury"
 
 max_retries = 3
 
@@ -46,4 +49,4 @@ when_to_transfer_output = ON_EXIT
 transfer_input_files    = ""
 transfer_output_files   = ""
 
-queue input_file matching files $(base)/$(input_dir)/$(detector)/$(split)/$(sample)/*.edm4hep.root
+queue $(chunks) input_dir_path matching dirs $(base)/$(input_dir)/$(detector)/$(split)/$(sample)
