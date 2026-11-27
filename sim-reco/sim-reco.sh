@@ -12,8 +12,6 @@ detector=$1
 input_file=$2
 output_file=$3
 
-project_dir="/eos/home-b/bdudar/projects/mlpf-prod-2026/sim-reco"
-
 if [ -f "$output_file" ]; then
   echo "Output file already exists, skipping (likely a rerun after eviction)."
   exit 0
@@ -32,7 +30,6 @@ timeout 300 bash -c "source /cvmfs/sw-nightlies.hsf.org/key4hep/setup.sh --lates
 setup_key4hep_environment
 
 timeout 300 xrdcp -fs ${input_file} gen.hepmc
-timeout 300 xrdcp -rfs ${project_dir}/${detector} .
 
 (source ${detector}/run.sh)
 

@@ -15,8 +15,6 @@ output_dir=$3/$(basename ${input_dir})
 chunk=$4
 chunks=$5
 
-project_dir="/eos/home-b/bdudar/projects/mlpf-prod-2026/preprocess"
-
 echo "detector ${detector}"
 echo "input_dir ${input_dir}"
 echo "output_dir ${output_dir}"
@@ -43,9 +41,6 @@ setup_key4hep_environment() {
 # Fail within 5 min if cvmfs hangs; the real source below is then fast, because the files are cached
 timeout 300 bash -c "source /cvmfs/sw-nightlies.hsf.org/key4hep/setup.sh --latest-tags" > /dev/null
 setup_key4hep_environment
-
-timeout 300 xrdcp -fs ${project_dir}/preprocess.py .
-timeout 300 xrdcp -fs ${project_dir}/config_${detector}.py .
 
 python3 preprocess.py \
         --detector ${detector} \

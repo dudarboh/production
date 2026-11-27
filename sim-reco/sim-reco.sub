@@ -39,7 +39,7 @@ max_retries = 3
 
 should_transfer_files   = YES
 when_to_transfer_output = ON_EXIT
-transfer_input_files    = ""
+transfer_input_files    = $(detector)
 transfer_output_files   = ""
 
 queue input_file matching files $(base)/gen/$(split)/$(sample)/*.hepmc

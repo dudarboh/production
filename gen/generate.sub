@@ -23,7 +23,7 @@ MY.WantOS = "el9"
 
 should_transfer_files   = YES
 when_to_transfer_output = ON_EXIT
-transfer_input_files    = ""
+transfer_input_files    = pythia.py
 transfer_output_files   = ""
 
 data_dir = /eos/experiment/drdcalo/wg1/mlpf-prod-2026/gen

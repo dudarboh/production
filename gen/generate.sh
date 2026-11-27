@@ -15,8 +15,6 @@ n_events=$3
 pythia_card=$4
 output_path=$5
 
-project_dir="/eos/home-b/bdudar/projects/mlpf-prod-2026/gen"
-
 echo "job_id ${job_id}"
 echo "n_files ${n_files}"
 echo "n_events ${n_events}"
@@ -30,7 +28,6 @@ setup_key4hep_environment() {
 setup_key4hep_environment
 
 xrdcp -fs ${pythia_card} ./card.cmd
-xrdcp -fs ${project_dir}/pythia.py .
 
 for file in $(seq 0 $((n_files - 1))); do
   output_file="${output_path}/${job_id}.${file}.hepmc"

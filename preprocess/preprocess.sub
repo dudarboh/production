@@ -40,13 +40,13 @@ MY.WantOS = "el9"
 # tomorrow     = 1 day
 # testmatch    = 3 days
 # nextweek     = 1 week
-+JobFlavour = "longlunch"
++JobFlavour = "workday"
 
 max_retries = 3
 
 should_transfer_files   = YES
 when_to_transfer_output = ON_EXIT
-transfer_input_files    = ""
+transfer_input_files    = preprocess.py, config_$(detector).py
 transfer_output_files   = ""
 
 queue $(chunks) input_dir_path matching dirs $(base)/$(input_dir)/$(detector)/$(split)/$(sample)
