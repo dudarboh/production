@@ -1,25 +1,20 @@
 #!/usr/bin/env bash
+# Usage: sim-reco.sh <detector> <production>/gen/<split>/<sample>/<name>.hepmc
+# Writes <production>/sim-reco/<detector>/<split>/<sample>/<name>.edm4hep.root.
 set -e
 
 t1=$(date +%s)
 
-if [[ $# -ne 3 ]]; then
-  echo "Usage: $0 <detector> <input_file> <output_file>"
-  exit 1
-fi
-
 detector=$1
 input_file=$2
-output_file=$3
+output_file=${input_file/\/gen\//\/sim-reco\/${detector}\/}
+output_file=${output_file%.hepmc}.edm4hep.root
+echo "${input_file} -> ${output_file}"
 
 if [ -f "$output_file" ]; then
   echo "Output file already exists, skipping (likely a rerun after eviction)."
   exit 0
 fi
-
-echo "detector ${detector}"
-echo "input_file ${input_file}"
-echo "output_file ${output_file}"
 
 # Wrapper function avoids passing CLI arguments to the source command
 setup_key4hep_environment() {

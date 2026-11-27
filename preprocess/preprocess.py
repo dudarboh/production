@@ -78,25 +78,31 @@ TRUTH_FIELDS = {
 }
 
 
-def main(detector, input_files, output_dir, track_names, particle_names, tracker_hits):
+def main(detector, input_files, output_dir):
     for input_file in input_files:
         output_file = f"{output_dir}/{pathlib.Path(input_file).stem}.parquet"
         print(f"{input_file} -> {output_file}")
-        preprocess_file(detector, input_file, output_file, track_names, particle_names, tracker_hits)
+        preprocess_file(detector, input_file, output_file)
 
 
-def preprocess_file(detector, input_file, output_file, track_names, particle_names, tracker_hits):
-    config = importlib.import_module(f"config_{detector}")
+def preprocess_file(detector, input_file, output_file):
+    """Tracker hits and particle records are written if the file has their collections."""
+    config = importlib.import_module(f"detectors.{detector}")
+    tracker_hit_collections = getattr(config, "TRACKER_HIT_COLLECTIONS", {})
+    particle_collections = getattr(config, "PARTICLE_COLLECTIONS", {})
+    tracker_hit_needs = set(tracker_hit_collections) | {link for _, link in tracker_hit_collections.values()}
     records = Records()
     for event in podio.root_io.Reader(input_file).get("events"):
+        available = set(event.getAvailableCollections())
         records.new_event(event, config.LINK_COLLECTIONS)
         records.add_calo_hits("hits", config.HIT_COLLECTIONS)
-        for name in track_names:
-            records.add_tracks(name, config.TRACK_COLLECTIONS[name], config.BZ_TESLA)
-        if tracker_hits:
-            records.add_tracker_hits("tracker_hits", config.TRACKER_HIT_COLLECTIONS)
-        for name in particle_names:
-            records.add_particles(name, config.PARTICLE_COLLECTIONS[name])
+        for name, collection in config.TRACK_COLLECTIONS.items():
+            records.add_tracks(name, collection, config.BZ_TESLA)
+        if tracker_hit_needs and tracker_hit_needs <= available:
+            records.add_tracker_hits("tracker_hits", tracker_hit_collections)
+        for name, collection in particle_collections.items():
+            if collection in available:
+                records.add_particles(name, collection)
         records.add_truth("truth", config.MC_COLLECTION)
     records.write(output_file, {"detector": detector, "bz_tesla": str(config.BZ_TESLA)})
 
@@ -308,11 +314,8 @@ def momentum_and_sigma(state, bz_tesla):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Convert reconstructed EDM4hep files to the MLPF Parquet format.")
-    parser.add_argument("--detector", required=True, help="loads config_<detector>.py, e.g. CLD")
+    parser.add_argument("--detector", required=True, help="loads detectors/<detector>.py, e.g. CLD")
     parser.add_argument("--input-files", nargs="+", required=True, help="EDM4hep ROOT files")
     parser.add_argument("--output-dir", required=True, help="writes <input file name without .root>.parquet here")
-    parser.add_argument("--tracks", nargs="+", default=["tracks"], help="track records, names in TRACK_COLLECTIONS")
-    parser.add_argument("--particles", nargs="+", default=[], help="particle records, names in PARTICLE_COLLECTIONS")
-    parser.add_argument("--tracker-hits", action="store_true", help="write the TRACKER_HIT_COLLECTIONS")
     args = parser.parse_args()
-    main(args.detector, args.input_files, args.output_dir, args.tracks, args.particles, args.tracker_hits)
+    main(args.detector, args.input_files, args.output_dir)

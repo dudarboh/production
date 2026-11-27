@@ -1,40 +1,14 @@
-if ! defined detector
-    detector = CLD
-endif
-if ! defined split
-    split = test
-endif
-if ! defined sample
-    sample = gun_in_cone
-endif
-base = /eos/experiment/drdcalo/wg1/mlpf-prod-2026
-if ! defined output_dir
-    output_dir = $(base)/sim-reco/$(detector)
-endif
-
+detector = CLD
 executable = sim-reco.sh
-arguments = "$(detector) $(input_file) $(output_dir)/$(split)/$Fd(input_file)$Fn(input_file).edm4hep.root"
+arguments = "$(detector) $(input_file)"
 
-log = logs/$(detector)/sim-reco.log
-output = logs/$(detector)/out/$Fn(input_file).log
-error = logs/$(detector)/err/$Fn(input_file).log
-
-# request_cpus = 1
-# request_memory = 3GB
-# request_disk = 20GB
+log = logs/sim-reco.log
+output = logs/out/$(Cluster).$(Process).log
+error = logs/err/$(Cluster).$(Process).log
 
 +AccountingGroup = "group_u_FCC.local_gen"
 MY.WantOS = "el9"
-
-# espresso     = 20 minutes
-# microcentury = 1 hour
-# longlunch    = 2 hours
-# workday      = 8 hours
-# tomorrow     = 1 day
-# testmatch    = 3 days
-# nextweek     = 1 week
 +JobFlavour = "longlunch"
-
 max_retries = 3
 
 should_transfer_files   = YES
@@ -42,6 +16,4 @@ when_to_transfer_output = ON_EXIT
 transfer_input_files    = $(detector)
 transfer_output_files   = ""
 
-queue input_file matching files $(base)/gen/$(split)/$(sample)/*.hepmc
-
-# queue input_file from missing_val.txt
+queue input_file matching files /eos/experiment/drdcalo/wg1/mlpf-prod-2026/gen/test/gun_in_cone/*.hepmc

@@ -1,25 +1,17 @@
 #!/usr/bin/env bash
+# Usage: generate.sh <job_id> <pythia card> <split>
+# Writes files_per_job files <production>/gen/<split>/<card name>/<job_id>.<file>.hepmc of events_per_file events each.
 set -e
 
 t1=$(date +%s)
 
-if [[ $# -ne 5 ]]; then
-  echo "Usage: $0 <job_id> <n_files> <n_events> <pythia_card> <output_path>"
-  echo "Writes <n_files> files <output_path>/<job_id>.<file>.hepmc of <n_events> events each."
-  exit 1
-fi
-
+production_dir=/eos/experiment/drdcalo/wg1/mlpf-prod-2026
+files_per_job=100
+events_per_file=100
 job_id=$1
-n_files=$2
-n_events=$3
-pythia_card=$4
-output_path=$5
-
-echo "job_id ${job_id}"
-echo "n_files ${n_files}"
-echo "n_events ${n_events}"
-echo "pythia_card ${pythia_card}"
-echo "output_path ${output_path}"
+pythia_card=$2
+output_dir=${production_dir}/gen/$3/$(basename ${pythia_card} .cmd)
+echo "${pythia_card} -> ${output_dir}, job ${job_id}"
 
 # Wrapper function avoids passing CLI arguments to the source command
 setup_key4hep_environment() {
@@ -27,10 +19,10 @@ setup_key4hep_environment() {
 }
 setup_key4hep_environment
 
-xrdcp -fs ${pythia_card} ./card.cmd
+cp ${pythia_card} card.cmd
 
-for file in $(seq 0 $((n_files - 1))); do
-  output_file="${output_path}/${job_id}.${file}.hepmc"
+for file in $(seq 0 $((files_per_job - 1))); do
+  output_file="${output_dir}/${job_id}.${file}.hepmc"
   if [ -f "${output_file}" ]; then
     echo "Skipping ${output_file}: already exists (likely a rerun after eviction)."
     continue
@@ -40,7 +32,7 @@ for file in $(seq 0 $((n_files - 1))); do
   k4run pythia.py \
     --Pythia8.PythiaInterface.pythiacard "card.cmd" \
     --Dumper.Filename "gen.hepmc" \
-    --num-events ${n_events}
+    --num-events ${events_per_file}
   xrdcp -f gen.hepmc "${output_file}"
 done
 

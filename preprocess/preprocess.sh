@@ -1,24 +1,18 @@
 #!/usr/bin/env bash
+# Usage: preprocess.sh <production>/sim-reco/<detector>/<split>/<sample> <chunk> <chunks>
+# Preprocesses the n-th file of the folder with n % <chunks> == <chunk>, into <production>/preprocessed/<detector>/<split>/<sample>.
 set -e
 
 t1=$(date +%s)
 
-if [[ $# -lt 5 ]]; then
-  echo "Usage: $0 <detector> <input_dir> <output_parent_dir> <chunk> <chunks> [preprocess.py options, e.g. --particles pandora --tracker-hits]"
-  echo "Processes the n-th file of <input_dir> with n % <chunks> == <chunk>, into <output_parent_dir>/<input_dir name>."
-  exit 1
-fi
-
-detector=$1
-input_dir=${2%/}
-output_dir=$3/$(basename ${input_dir})
-chunk=$4
-chunks=$5
-
-echo "detector ${detector}"
-echo "input_dir ${input_dir}"
-echo "output_dir ${output_dir}"
-echo "chunk ${chunk} of ${chunks}"
+input_dir=${1%/}
+chunk=$2
+chunks=$3
+sample_path=$(echo ${input_dir} | rev | cut -d/ -f1-3 | rev)
+production_dir=$(echo ${input_dir} | rev | cut -d/ -f5- | rev)
+detector=${sample_path%%/*}
+output_dir=${production_dir}/preprocessed/${sample_path}
+echo "${input_dir} -> ${output_dir}, chunk ${chunk} of ${chunks}"
 
 mkdir inputs outputs
 input_files=$(ls ${input_dir}/*.edm4hep.root | awk "NR % ${chunks} == ${chunk}")
@@ -45,8 +39,7 @@ setup_key4hep_environment
 python3 preprocess.py \
         --detector ${detector} \
         --input-files inputs/* \
-        --output-dir outputs \
-        "${@:6}"
+        --output-dir outputs
 
 # mkdir -p on the absolute path fails in the group folder: create only the missing folders, from the deepest existing one
 if [ ! -d "${output_dir}" ]; then
