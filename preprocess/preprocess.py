@@ -80,7 +80,8 @@ TRUTH_FIELDS = {
 
 def main(detector, input_files, output_dir):
     for input_file in input_files:
-        output_file = f"{output_dir}/{pathlib.Path(input_file).stem}.parquet"
+        name = pathlib.Path(input_file).name.removesuffix(".edm4hep.root")
+        output_file = f"{output_dir}/{name}.parquet"
         print(f"{input_file} -> {output_file}")
         preprocess_file(detector, input_file, output_file)
 
@@ -244,12 +245,15 @@ class Records:
                 self.add_link(record, name, index_by_key)
 
     def add_truth(self, name, collection):
-        """The MC particles linked to any hit or track added before, with <name>_id on all of them."""
+        """The MC particles linked to any hit or track added before, and all stable generator particles (generator
+        status 1, for the generator energy), with <name>_id on the hits and tracks."""
         all_keys = [key for keys in self.keys.values() for key in keys]
-        mc_indices = sorted({self.mc_index[key] for key in all_keys if key in self.mc_index})
+        mc_particles = self.event.get(collection)
+        linked = {self.mc_index[key] for key in all_keys if key in self.mc_index}
+        stable = {index for index, mc in enumerate(mc_particles) if mc.getGeneratorStatus() == 1}
+        mc_indices = sorted(linked | stable)
         truth_id_by_mc_index = {mc_index: truth_id for truth_id, mc_index in enumerate(mc_indices)}
         truth_id_by_key = {key: truth_id_by_mc_index[self.mc_index[key]] for key in all_keys if key in self.mc_index}
-        mc_particles = self.event.get(collection)
         truth = []
         for truth_id, mc_index in enumerate(mc_indices):
             mc = mc_particles[mc_index]
@@ -316,6 +320,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Convert reconstructed EDM4hep files to the MLPF Parquet format.")
     parser.add_argument("--detector", required=True, help="loads detectors/<detector>.py, e.g. CLD")
     parser.add_argument("--input-files", nargs="+", required=True, help="EDM4hep ROOT files")
-    parser.add_argument("--output-dir", required=True, help="writes <input file name without .root>.parquet here")
+    parser.add_argument("--output-dir", required=True, help="writes <input file name without .edm4hep.root>.parquet here")
     args = parser.parse_args()
     main(args.detector, args.input_files, args.output_dir)

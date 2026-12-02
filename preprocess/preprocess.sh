@@ -17,7 +17,7 @@ echo "${input_dir} -> ${output_dir}, chunk ${chunk} of ${chunks}"
 mkdir inputs outputs
 input_files=$(ls ${input_dir}/*.edm4hep.root | awk "NR % ${chunks} == ${chunk}")
 for input_file in ${input_files}; do
-  if [ -f "${output_dir}/$(basename ${input_file} .root).parquet" ]; then
+  if [ -f "${output_dir}/$(basename ${input_file} .edm4hep.root).parquet" ]; then
     echo "Skipping ${input_file}: output already exists (likely a rerun after eviction)."
     continue
   fi
