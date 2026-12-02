@@ -15,7 +15,7 @@ echo "${pythia_card} -> ${output_dir}, job ${job_id}"
 
 # Wrapper function avoids passing CLI arguments to the source command
 setup_key4hep_environment() {
-  source /cvmfs/sw-nightlies.hsf.org/key4hep/setup.sh --latest-tags
+  source /cvmfs/sw-nightlies.hsf.org/key4hep/setup.sh
 }
 setup_key4hep_environment
 

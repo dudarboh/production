@@ -18,10 +18,10 @@ fi
 
 # Wrapper function avoids passing CLI arguments to the source command
 setup_key4hep_environment() {
-  source /cvmfs/sw-nightlies.hsf.org/key4hep/setup.sh --latest-tags
+  source /cvmfs/sw-nightlies.hsf.org/key4hep/setup.sh
 }
 # Fail within 5 min if cvmfs hangs; the real source below is then fast, because the files are cached
-timeout 300 bash -c "source /cvmfs/sw-nightlies.hsf.org/key4hep/setup.sh --latest-tags" > /dev/null
+timeout 300 bash -c "source /cvmfs/sw-nightlies.hsf.org/key4hep/setup.sh" > /dev/null
 setup_key4hep_environment
 
 timeout 300 xrdcp -fs ${input_file} gen.hepmc
