@@ -1,4 +1,4 @@
-detector = CLD
+detector = CLD_o2_v09_2T
 executable = sim-reco.sh
 arguments = "$(detector) $(input_file)"
 
@@ -16,4 +16,4 @@ when_to_transfer_output = ON_EXIT
 transfer_input_files    = $(detector)
 transfer_output_files   = ""
 
-queue input_file matching files /eos/experiment/drdcalo/wg1/mlpf-prod-2026/gen/test/gun_in_cone/*.hepmc
+queue input_file matching files /eos/experiment/drdcalo/wg1/bdudar/samples/gen/gun_in_cone/test/*.hepmc

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Usage: sim-reco.sh <detector> <production>/gen/<split>/<sample>/<name>.hepmc
-# Writes <production>/sim-reco/<detector>/<split>/<sample>/<name>.edm4hep.root.
+# Usage: sim-reco.sh <detector> <samples>/gen/<physics>/<split>/<name>.hepmc
+# Writes <samples>/rec/<physics>/<split>/<detector>/<name>.edm4hep.root.
 set -e
 
 t1=$(date +%s)
 
 detector=$1
 input_file=$2
-output_file=${input_file/\/gen\//\/sim-reco\/${detector}\/}
-output_file=${output_file%.hepmc}.edm4hep.root
+input_dir=$(dirname ${input_file})
+output_file=${input_dir/\/gen\//\/rec\/}/${detector}/$(basename ${input_file} .hepmc).edm4hep.root
 echo "${input_file} -> ${output_file}"
 
 if [ -f "$output_file" ]; then

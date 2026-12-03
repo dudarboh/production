@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Usage: preprocess.sh <production>/sim-reco/<detector>/<split>/<sample> <chunk> <chunks>
-# Preprocesses the n-th file of the folder with n % <chunks> == <chunk>, into <production>/preprocessed/<detector>/<split>/<sample>.
+# Usage: preprocess.sh <samples>/rec/<physics>/<split>/<detector> <chunk> <chunks>
+# Preprocesses the n-th file of the folder with n % <chunks> == <chunk>, into <samples>/preprocessed/<physics>/<split>/<detector>.
 set -e
 
 t1=$(date +%s)
@@ -8,10 +8,8 @@ t1=$(date +%s)
 input_dir=${1%/}
 chunk=$2
 chunks=$3
-sample_path=$(echo ${input_dir} | rev | cut -d/ -f1-3 | rev)
-production_dir=$(echo ${input_dir} | rev | cut -d/ -f5- | rev)
-detector=${sample_path%%/*}
-output_dir=${production_dir}/preprocessed/${sample_path}
+detector=$(basename ${input_dir})
+output_dir=${input_dir/\/rec\//\/preprocessed\/}
 echo "${input_dir} -> ${output_dir}, chunk ${chunk} of ${chunks}"
 
 mkdir inputs outputs

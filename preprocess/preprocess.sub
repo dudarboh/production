@@ -16,4 +16,4 @@ when_to_transfer_output = ON_EXIT
 transfer_input_files    = preprocess.py, detectors
 transfer_output_files   = ""
 
-queue $(chunks) input_dir matching dirs /eos/experiment/drdcalo/wg1/mlpf-prod-2026/sim-reco/CLD/test/*
+queue $(chunks) input_dir matching dirs /eos/experiment/drdcalo/wg1/bdudar/samples/rec/*/test/CLD_o2_v09_2T

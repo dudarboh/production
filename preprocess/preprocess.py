@@ -318,7 +318,7 @@ def momentum_and_sigma(state, bz_tesla):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Convert reconstructed EDM4hep files to the MLPF Parquet format.")
-    parser.add_argument("--detector", required=True, help="loads detectors/<detector>.py, e.g. CLD")
+    parser.add_argument("--detector", required=True, help="loads detectors/<detector>.py, e.g. CLD_o2_v09_2T")
     parser.add_argument("--input-files", nargs="+", required=True, help="EDM4hep ROOT files")
     parser.add_argument("--output-dir", required=True, help="writes <input file name without .edm4hep.root>.parquet here")
     args = parser.parse_args()
