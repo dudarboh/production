@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Usage: preprocess.sh <samples>/rec/<physics>/<split>/<detector> <chunk> <chunks>
-# Preprocesses the n-th file of the folder with n % <chunks> == <chunk>, into <samples>/preprocessed/<physics>/<split>/<detector>.
+# Usage: preprocess.sh <production>/rec/<physics>/<split>/<detector> <chunk> <chunks>
+# Preprocesses the n-th file of the folder with n % <chunks> == <chunk>, into <production>/preprocessed/<physics>/<split>/<detector>.
 set -e
 
 t1=$(date +%s)
@@ -34,6 +34,8 @@ setup_key4hep_environment() {
 timeout 300 bash -c "source /cvmfs/sw-nightlies.hsf.org/key4hep/setup.sh" > /dev/null
 setup_key4hep_environment
 
+# the job gets only its detector config (EOS cannot transfer folders)
+mkdir -p detectors && mv ${detector}.py detectors/
 python3 preprocess.py \
         --detector ${detector} \
         --input-files inputs/* \
@@ -45,7 +47,8 @@ if [ ! -d "${output_dir}" ]; then
   while [ ! -d "${existing_dir}" ]; do
     existing_dir=$(dirname "${existing_dir}")
   done
-  (cd "${existing_dir}" && mkdir -p "${output_dir#${existing_dir}/}")
+  # another job may create the same folder at the same time
+  (cd "${existing_dir}" && mkdir -p "${output_dir#${existing_dir}/}") || [ -d "${output_dir}" ]
 fi
 for output_file in outputs/*; do
   timeout 300 xrdcp ${output_file} "${output_dir}/"

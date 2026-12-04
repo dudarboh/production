@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Usage: generate.sh <job_id> <pythia card> <split>
-# Writes files_per_job files <samples>/gen/<card name>/<split>/<job_id>.<file>.hepmc of events_per_file events each.
+# Usage: generate.sh <job_id> <pythia card> <split> <production>
+# Writes files_per_job files <productions>/<production>/gen/<card name>/<split>/<job_id>.<file>.hepmc of events_per_file events each.
 set -e
 
 t1=$(date +%s)
 
-samples_dir=/eos/experiment/drdcalo/wg1/bdudar/samples
-files_per_job=100
+productions_dir=/eos/experiment/drdcalo/wg1/bdudar/productions
+files_per_job=20
 events_per_file=100
 job_id=$1
 pythia_card=$2
-output_dir=${samples_dir}/gen/$(basename ${pythia_card} .cmd)/$3
+output_dir=${productions_dir}/$4/gen/$(basename ${pythia_card} .cmd)/$3
 echo "${pythia_card} -> ${output_dir}, job ${job_id}"
 
 # Wrapper function avoids passing CLI arguments to the source command

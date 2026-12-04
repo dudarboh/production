@@ -1,5 +1,5 @@
 executable = generate.sh
-arguments = "$(Cluster).$(Process) $Fnx(pythia_card) $(split)"
+arguments = "$(Cluster).$(Process) $Fnx(pythia_card) $(split) $(production)"
 
 log = logs/$(Cluster).log
 output = logs/out/$(Cluster).$(Process).log
@@ -14,6 +14,6 @@ when_to_transfer_output = ON_EXIT
 transfer_input_files    = pythia.py, $(pythia_card)
 transfer_output_files   = ""
 
-queue 100 pythia_card, split from (
-    pythia_cards/p8_ee_tt_ecm365.cmd, train
+queue 500 pythia_card, split, production from (
+    pythia_cards/p8_ee_tt_ecm365.cmd, train, multi_detector
 )

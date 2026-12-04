@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Usage: sim-reco.sh <detector> <samples>/gen/<physics>/<split>/<name>.hepmc
-# Writes <samples>/rec/<physics>/<split>/<detector>/<name>.edm4hep.root.
+# Usage: sim-reco.sh <detector> <production>/gen/<physics>/<split>/<name>.hepmc
+# Writes <production>/rec/<physics>/<split>/<detector>/<name>.edm4hep.root.
 set -e
 
 t1=$(date +%s)
@@ -35,7 +35,8 @@ if [ ! -d "${output_dir}" ]; then
   while [ ! -d "${existing_dir}" ]; do
     existing_dir=$(dirname "${existing_dir}")
   done
-  (cd "${existing_dir}" && mkdir -p "${output_dir#${existing_dir}/}")
+  # another job may create the same folder at the same time
+  (cd "${existing_dir}" && mkdir -p "${output_dir#${existing_dir}/}") || [ -d "${output_dir}" ]
 fi
 timeout 300 xrdcp rec.edm4hep.root "${output_file}"
 

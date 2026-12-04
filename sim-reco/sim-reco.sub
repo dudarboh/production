@@ -16,4 +16,4 @@ when_to_transfer_output = ON_EXIT
 transfer_input_files    = $(detector)
 transfer_output_files   = ""
 
-queue input_file matching files /eos/experiment/drdcalo/wg1/bdudar/samples/gen/gun_in_cone/test/*.hepmc
+queue input_file matching files /eos/experiment/drdcalo/wg1/bdudar/productions/multi_detector/gen/gun_in_cone/test/*.hepmc
